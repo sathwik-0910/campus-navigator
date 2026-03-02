@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ACE Campus Navigator</title>
+
+<style>
+:root {
+  --bg-app: #F4F7F9;
+  --header-bg: #0A2A43;
+  --card-bg: #ffffff;
+  --text-main: #333333;
+  --text-alt: #666666;
+  --ace-blue: #0078D4;
+  --nav-bg: #0A2A43;
+  --border-color: #dddddd;
+  --shadow: rgba(0,0,0,0.1);
+}
+
+.night {
+  --bg-app: #051622;
+  --header-bg: #020b11;
+  --card-bg: #0A2A43;
+  --text-main: #ffffff;
+  --text-alt: #a0acb8;
+  --ace-blue: #00a2ff;
+  --nav-bg: #020b11;
+  --border-color: #1a3a54;
+  --shadow: rgba(0,0,0,0.5);
+}
+
+body {
+  margin: 0;
+  font-family: 'Segoe UI', Arial, sans-serif;
+  background: var(--bg-app);
+  display: flex;
+  justify-content: center;
+  padding: 20px 0;
+  color: var(--text-main);
+}
+
+.mobile-frame {
+  width: 375px;
+  min-height: 750px;
+  background: var(--bg-app);
+  border-radius: 35px;
+  overflow: hidden;
+  box-shadow: 0 15px 40px var(--shadow);
+  border: 1px solid var(--border-color);
+  position: relative;
+  padding-bottom: 80px;
+}
+
+header {
+  background-color: var(--header-bg);
+  color: white;
+  padding: 20px;
+  text-align: center;
+  position: relative;
+}
+
+.logo-circle {
+  width: 60px; height: 60px;
+  background: white; border-radius: 50%;
+  margin: 10px auto; border: 3px solid var(--ace-blue);
+  display: flex; align-items: center; justify-content: center;
+  font-weight: bold; color: #0A2A43;
+}
+
+.toggle { position: absolute; right: 15px; top: 15px; cursor: pointer; }
+
+.section { padding: 15px; }
+.hidden { display: none; }
+
+input, select {
+  width: 100%;
+  padding: 12px;
+  margin-top: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--card-bg);
+  color: var(--text-main);
+  box-sizing: border-box;
+}
+
+button {
+  width: 100%; padding: 14px; margin-top: 12px;
+  border-radius: 10px; border: none; font-weight: 600;
+  background: var(--card-bg); color: var(--ace-blue);
+  box-shadow: 0 3px 6px var(--shadow); cursor: pointer;
+}
+
+.btn-primary { background: var(--ace-blue); color: white; }
+
+.card {
+  background: var(--card-bg); border-radius: 15px;
+  padding: 15px; margin-top: 15px;
+  box-shadow: 0 2px 10px var(--shadow);
+}
+
+.nav {
+  display: flex; justify-content: space-around;
+  background: var(--nav-bg); padding: 15px 0;
+  position: absolute; bottom: 0; width: 100%;
+}
+
+.nav span { color: #7f8c8d; cursor: pointer; }
+.nav span.active { color: white; }
+</style>
+</head>
+
+<body>
+<div class="mobile-frame">
+
+<header>
+  <div class="toggle" onclick="toggleTheme()" id="themeIcon">🌙</div>
+  <div class="logo-circle">ACE</div>
+  <h3 style="margin: 5px 0 0 0; font-size: 0.8rem;">CAMPUS NAVIGATOR</h3>
+</header>
+
+<div id="authChoice" class="section">
+  <p style="text-align:center;">Identification Required</p>
+  <button class="btn-primary" onclick="showAuth('student')">Student Entry</button>
+  <button onclick="showAuth('visitor')">Visitor Entry</button>
+</div>
+
+<div id="studentAuth" class="section hidden">
+  <div class="card">
+    <h4>Register Entry</h4>
+    <input type="text" id="sName" placeholder="Full Name">
+    <input type="text" id="sRoll" placeholder="Roll Number">
+    <button class="btn-primary" onclick="processLogin('Student')">Access</button>
+    <button onclick="goBack('authChoice')">Cancel</button>
+  </div>
+</div>
+
+<div id="visitorAuth" class="section hidden">
+  <div class="card">
+    <h4>Visitor Gate Pass</h4>
+    <input type="text" id="vName" placeholder="Full Name">
+    <input type="text" id="vPurpose" placeholder="Purpose of Visit">
+    <input type="text" id="vHost" placeholder="Whom are you visiting?">
+    <button class="btn-primary" onclick="processLogin('Visitor')">Access</button>
+    <button onclick="goBack('authChoice')">Cancel</button>
+  </div>
+</div>
+
+<div id="menu" class="section hidden">
+  <p id="welcomeUser"></p>
+  <button onclick="location.reload()">Logout</button>
+</div>
+
+<nav id="bottomNav" class="nav hidden">
+  <span onclick="go('menu')">🏠</span>
+</nav>
+
+</div>
+
+<!-- FIREBASE SCRIPT -->
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-app.js";
+import { getFirestore, addDoc, collection } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCGYQudhAD2ClxG3SKH6-PF2IQ1jknxP2o",
+  authDomain: "campus-navigator-ea1d0.firebaseapp.com",
+  projectId: "campus-navigator-ea1d0",
+  storageBucket: "campus-navigator-ea1d0.firebasestorage.app",
+  messagingSenderId: "1039891072675",
+  appId: "1:1039891072675:web:9fdae6cb47baf6d92be116"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+window.toggleTheme = function() {
+  document.body.classList.toggle("night");
+}
+
+window.showAuth = function(type) {
+  document.getElementById('authChoice').classList.add('hidden');
+  document.getElementById(type + 'Auth').classList.remove('hidden');
+}
+
+window.goBack = function(target) {
+  document.querySelectorAll('.section').forEach(s => s.classList.add('hidden'));
+  document.getElementById(target).classList.remove('hidden');
+}
+
+window.processLogin = async function(type) {
+
+  let name, detail, purpose;
+
+  if(type === 'Student'){
+      name = document.getElementById('sName').value;
+      detail = document.getElementById('sRoll').value;
+      purpose = "Academic Navigation";
+  } else {
+      name = document.getElementById('vName').value;
+      detail = document.getElementById('vHost').value;
+      purpose = document.getElementById('vPurpose').value;
+  }
+
+  if(!name || !detail){
+      alert("All fields required");
+      return;
+  }
+
+  await addDoc(collection(db, "entries"), {
+      name,
+      type,
+      detail,
+      purpose: purpose || "",
+      timestamp: new Date()
+  });
+
+  document.getElementById('welcomeUser').innerText =
+    `Welcome, ${name} (${type})`;
+
+  document.querySelectorAll('.section').forEach(s => s.classList.add('hidden'));
+  document.getElementById('menu').classList.remove('hidden');
+  document.getElementById('bottomNav').classList.remove('hidden');
+}
+
+window.go = function(id) {
+  document.querySelectorAll(".section").forEach(s => s.classList.add("hidden"));
+  document.getElementById(id).classList.remove("hidden");
+}
+
+</script>
+
+</body>
+</html>
